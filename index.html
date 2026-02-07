@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Springtrap - C</title>
+  <style>
+    body {
+      margin: 0;
+      background: black;
+      overflow: hidden;
+    }
+
+    video {
+      width: 100vw;
+      height: 100vh;
+      object-fit: cover;
+    }
+
+    #black {
+      position: fixed;
+      inset: 0;
+      background: black;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 1s ease;
+      z-index: 50;
+    }
+
+    #viewport {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      position: fixed;
+      top: 0;
+      left: 0;
+      display: none;
+    }
+
+    #sceneImage {
+      height: 100%;
+      position: absolute;
+      top: 0;
+      left: 0;
+      transition: transform 6s linear, opacity 3s ease;
+;
+    }
+    #maskOverlay {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      height: 100%;
+      transform: translateX(-50%);
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    #lookText {
+      position: fixed;
+      top: 30px;
+      left: 30px;
+      color: white;
+      font-family: monospace;
+      font-size: 24px;
+      letter-spacing: 4px;
+      opacity: 0;
+      transition: opacity 2s ease;
+      z-index: 60;
+    }
+
+    #listenText {
+      position: fixed;
+      top: 30px;
+      left: 30px;
+      color: white;
+      font-family: monospace;
+      font-size: 24px;
+      letter-spacing: 4px;
+      opacity: 0;
+      transition: opacity 2s ease;
+      z-index: 60;
+    }
+
+    #panningEnabledt {
+      position: fixed;
+      top: 30px;
+      left: 30px;
+      color: white;
+      font-family: monospace;
+      font-size: 24px;
+      letter-spacing: 4px;
+      opacity: 0;
+      transition: opacity 2s ease;
+      z-index: 60;
+    }
+
+    #puppet {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 220px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      opacity: 0;
+      transition: transform 0.6s ease-out;
+      z-index: 9;
+    }
+
+    #choiceContainer {
+      position: fixed;
+      top: 50%;
+      left: 0;
+      width: 100%;
+      height: 60px;              /* 👈 THIS is the missing piece */
+      transform: translateY(-50%);
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 80px;
+      box-sizing: border-box;
+      z-index: 80;
+    }
+
+    #yesChoice, #noChoice {
+      font-family: monospace;
+      font-size: 32px;
+      color: white;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    #lockScreen {
+      position: fixed;
+      inset: 0;
+      background: url("assets/lockbox.png") center / cover no-repeat;
+      display: none;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      color: white;
+      z-index: 100;
+    }
+
+    #lockDisplay {
+      font-size: 48px;
+      margin-bottom: 30px;
+      letter-spacing: 8px;
+    }
+
+    #keypad button {
+      font-size: 24px;
+      margin: 6px;
+    }
+
+  </style>
+</head>
+<body>
+
+  <!-- INTRO VIDEO -->
+  <video id="introVideo" src="assets/fnaf_intro.mp4" autoplay playsinline ></video>
+
+  <!-- STATIC TRANSITION VIDEO -->
+  <video
+    id="staticTransition"
+    src="assets/statictransition.mp4"
+    playsinline
+    muted
+    style="
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      object-fit: cover;
+      opacity: 0;
+      display: none;
+      transition: opacity 0.6s ease;
+      z-index: 55;
+    "
+  ></video>
+
+  <!-- END VIDEO -->
+  <video
+    id="finalVideo"
+    src="assets/EndVideo.mp4"
+    playsinline
+    style="display:none;"
+  ></video>
+
+  <!-- PANNINGENABLED TEXT -->
+  <div id="panningEnabledt">mousepanningEnabled</div>
+
+  <!-- BLACK FADE -->
+  <div id="black"></div>
+
+  <!-- LOOK TEXT -->
+  <div id="lookText">look closely</div>
+
+  <!-- LISTEN TEXT -->
+  <div id="listenText">listen</div>
+
+  <div id="choiceContainer">
+    <div id="yesChoice">YES</div>
+    <div id="noChoice">NO</div>
+  </div>
+
+
+  <!-- FREDDY POV (empty for now) -->
+  <div id="viewport">
+    <img id="sceneImage" src="assets/FreddyPov1.PNG" />
+    <img id="maskOverlay" src="assets/freddy_mask.png" />
+  </div>
+
+  <div id="lockScreen">
+    <div id="lockDisplay">----</div>
+    <div id="keypad">
+      <button>0</button><button>1</button><button>2</button>
+      <button>3</button><button>4</button><button>5</button>
+      <button>6</button><button>7</button><button>8</button>
+      <button>9</button>
+    </div>
+  </div>
+
+  <script>
+  document.addEventListener("click", () => {
+    video.muted = false;
+    video.play();
+  }, { once: true });
+
+
+  const video = document.getElementById("introVideo");
+  const black = document.getElementById("black");
+  const viewport = document.getElementById("viewport");
+  const sceneImage = document.getElementById("sceneImage");
+  const ambience = new Audio("assets/ambience.mp3");
+  const lookText = document.getElementById("lookText");
+  const listenText = document.getElementById("listenText");
+  const panningEnabledt = document.getElementById("panningEnabledt");
+  const scene2Audio = new Audio("assets/willu.mp3");
+  scene2Audio.volume = 0.6;
+  const scene3Audio = new Audio("assets/bemy.mp3");
+  scene3Audio.volume = 0.6;
+  const scene4Audio = new Audio("assets/valentine.mp3");
+  scene4Audio.volume = 0.6;
+  const puppet = document.getElementById("puppet");
+  const choiceContainer = document.getElementById("choiceContainer");
+  const yesChoice = document.getElementById("yesChoice");
+  const noChoice = document.getElementById("noChoice");
+  const staticTransition = document.getElementById("staticTransition");
+
+
+  let puppetActive = false;
+  let delayedMouseX = 0;
+  let lockInput = "";
+  const lockScreen = document.getElementById("lockScreen");
+  const lockDisplay = document.getElementById("lockDisplay");
+
+
+  const maskMoveSound = new Audio("assets/mask_move.mp3");
+  maskMoveSound.volume = 0.6;
+  maskMoveSound.loop = true;
+
+  let maskSoundPlaying = false;
+  let lastMouseX = null;
+
+
+
+  ambience.loop = true;
+  ambience.volume = 0.4;
+
+  let panningEnabled = false;
+  
+  function showLookText() {
+    lookText.style.opacity = 1;
+   }
+
+  function hideLookText() {
+    lookText.style.opacity = 0;
+  }
+
+  function showListenText() {
+    listenText.style.opacity = 1;
+   }
+
+  function hideListenText() {
+    listenText.style.opacity = 0;
+  }
+
+  function showpanningEnabledt() {
+    panningEnabledt.style.opacity = 1;
+  }
+
+  function hidepanningEnabledt() {
+    panningEnabledt.style.opacity = 0;
+  }
+
+  function playStaticTransition(callback) {
+    staticTransition.style.display = "block";
+    staticTransition.currentTime = 0;
+    staticTransition.play();
+
+    // Fade IN
+    requestAnimationFrame(() => {
+      staticTransition.style.opacity = 1;
+    });
+
+    // Fade OUT near the end
+    setTimeout(() => {
+      staticTransition.style.opacity = 0;
+    }, 600); // adjust if your static clip is longer
+
+    // Fully remove after fade
+    setTimeout(() => {
+      staticTransition.pause();
+      staticTransition.style.display = "none";
+      if (callback) callback();
+    }, 1200);
+  }
+
+
+  function showLockScreen() {
+    viewport.style.display = "none";
+    black.style.opacity = 0;
+    lockScreen.style.display = "flex";
+  }
+
+  function unlockFinalScene() {
+    black.style.opacity = 1;
+
+    setTimeout(() => {
+        // Hide lock screen
+        lockScreen.style.display = "none";
+
+        // Show final video
+        const finalVideo = document.getElementById("finalVideo");
+        finalVideo.style.display = "block";
+
+        // Fade in black, then remove to reveal video
+        requestAnimationFrame(() => {
+            black.style.opacity = 0;
+        });
+
+        finalVideo.play();
+    }, 1500);
+}
+
+
+
+
+  video.addEventListener("ended", () => {
+    black.style.opacity = 1;
+  
+  showpanningEnabledt();
+    setTimeout(() => {
+      hidepanningEnabledt();
+      video.style.display = "none";
+
+      // Keep black fully visible
+      black.style.opacity = 5;
+
+      // Show viewport BEHIND black
+      viewport.style.display = "block";
+
+      // Let browser render one frame
+      requestAnimationFrame(() => {
+         black.style.opacity = 0; // 👈 NOW it fades in properly
+      });
+
+      panningEnabled = true;
+      ambience.play();
+
+      const viewportWidth = window.innerWidth;
+      const imageWidth = sceneImage.offsetWidth;
+      const maxMove = imageWidth - viewportWidth;
+
+      // center position
+      sceneImage.style.transform = `translateX(${-maxMove / 2}px)`;
+      
+      // Scene lasts 30 seconds
+    setTimeout(() => {
+      black.style.opacity = 1; // fade to black
+
+      setTimeout(() => {
+        // STOP current scene
+        panningEnabled = false;
+        ambience.pause();
+        maskMoveSound.pause();
+        maskSoundPlaying = false;
+
+        // SHOW "LISTEN"
+        showLookText();
+
+        setTimeout(() => {
+           hideLookText();
+
+           // ===== SCENE 2 SETUP =====
+           sceneImage.src = "assets/FreddyPov2.PNG";
+
+           // Reset pan position to center
+           sceneImage.style.transform = "translateX(0px)";
+          
+           scene2Audio.currentTime = 0;
+           scene2Audio.play();
+
+           // Resume scene
+           ambience.currentTime = 0;
+           ambience.play();
+           panningEnabled = true;
+
+           // Fade back in
+           requestAnimationFrame(() => {
+             black.style.opacity = 0;
+           }); 
+           // ===== SCENE 2 lasts 30 seconds =====
+setTimeout(() => {
+  black.style.opacity = 1;
+
+  setTimeout(() => {
+    // STOP SCENE 2
+    panningEnabled = false;
+    ambience.pause();
+    scene2Audio.pause();
+    maskMoveSound.pause();
+    maskSoundPlaying = false;
+
+    showListenText();
+
+    setTimeout(() => {
+      hideListenText();
+
+      // ===== SCENE 3 SETUP =====
+      sceneImage.src = "assets/FreddyPov3.PNG";
+      sceneImage.style.transform = "translateX(0px)";
+
+      scene3Audio.currentTime = 0;
+      scene3Audio.play();
+
+      ambience.currentTime = 0;
+      ambience.play();
+      panningEnabled = true;
+
+      requestAnimationFrame(() => {
+        black.style.opacity = 0;
+      });
+
+      // ===== SCENE 3 lasts 30 seconds =====
+      setTimeout(() => {
+        black.style.opacity = 1;
+
+        setTimeout(() => {
+          // STOP SCENE 3
+          panningEnabled = false;
+          ambience.pause();
+          scene3Audio.pause();
+          maskMoveSound.pause();
+          maskSoundPlaying = false;
+
+          
+
+          setTimeout(() => {
+            
+
+            // ===== SCENE 4 SETUP =====
+            sceneImage.src = "assets/FreddyPov4FF.PNG";
+            sceneImage.style.transform = "translateX(0px)";
+
+            // WAIT until fade-in finishes, then show choices
+            setTimeout(() => {
+              choiceContainer.style.display = "flex";
+            }, 1000); // matches black fade duration
+
+
+            scene4Audio.currentTime = 0;
+            scene4Audio.play();
+
+            ambience.currentTime = 0;
+            ambience.play();
+            panningEnabled = true;
+
+            requestAnimationFrame(() => {
+              black.style.opacity = 0;
+            });
+
+          }, 3000);
+
+        }, 3000);
+
+      }, 30000);
+
+    }, 3000);
+
+  }, 3000);
+
+}, 30000);
+
+        }, 3000);
+
+      }    , 3000); // wait for fade-out
+
+    }, 30000); // 30 seconds of interaction
+
+    }, 2000);
+
+  });
+ 
+  document.addEventListener("mousemove", (e) => {
+    if (!panningEnabled) return;
+
+    lastMouseX = e.clientX;
+
+    const mouseX = e.clientX / window.innerWidth;
+
+    const viewportWidth = window.innerWidth;
+    const imageWidth = sceneImage.offsetWidth;
+
+    const maxMove = imageWidth - viewportWidth;
+    const moveX = -maxMove * mouseX;
+
+    // mouseX is between 0 and 1
+    const centeredDeadZone = 0.48;
+    const centeredDeadZoneMax = 0.52;
+
+    const isCentered =
+      mouseX > centeredDeadZone && mouseX < centeredDeadZoneMax;
+
+    if (!isCentered) {
+       if (!maskSoundPlaying) {
+        maskMoveSound.currentTime = 0;
+        maskMoveSound.play();
+        maskSoundPlaying = true;
+      }
+     } else {
+       if (maskSoundPlaying) {
+         maskMoveSound.pause();
+         maskSoundPlaying = false;
+        }
+      }
+
+
+
+    sceneImage.style.transform = `translateX(${moveX}px)`;
+  });
+
+  yesChoice.addEventListener("click", () => {
+    // Disable puppet + choices
+    choiceContainer.style.display = "none";
+
+    // 🔒 HARD STOP all interaction
+    panningEnabled = false;
+
+    // Stop sounds
+    ambience.pause();
+    scene4Audio.pause();
+    maskMoveSound.pause();
+    maskSoundPlaying = false;
+
+    // Fade to black
+    black.style.opacity = 1;
+
+    setTimeout(() => {
+      showLockScreen();
+    }, 2000);
+  });
+
+  document.querySelectorAll("#keypad button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      if (lockInput.length >= 4) return;
+
+      lockInput += btn.textContent;
+      lockDisplay.textContent = lockInput;
+
+      if (lockInput.length === 4) {
+        if (lockInput === "0429") {
+          unlockFinalScene();
+        } else {
+          // ❌ Wrong code → reset after brief pause
+          setTimeout(() => {
+            lockInput = "";
+            lockDisplay.textContent = "----";
+          }, 800);
+        }
+      }
+    });
+  });
+
+
+
+
+</script>
+
+
+</body>
+</html>
+
